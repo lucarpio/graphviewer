@@ -6,8 +6,30 @@ import type { GraphQLOperationEntry } from '../../shared/types';
 import { GraphQLCodeView } from './GraphQLCodeView';
 import { JsonTreeViewer } from './JsonTreeViewer';
 
-type DetailTab = 'query' | 'variables' | 'response';
-type CopyTarget = 'query' | 'variables' | 'response' | 'curl';
+type DetailTab = 'query' | 'variables' | 'payload' | 'response';
+type CopyTarget = 'query' | 'variables' | 'payload' | 'response' | 'curl';
+
+function getEntryPayload(entry: GraphQLOperationEntry): unknown {
+  if (entry.requestPayload !== undefined) {
+    return entry.requestPayload;
+  }
+
+  const fallback: Record<string, unknown> = {};
+  if (entry.operationName && entry.operationName !== 'Anonymous' && entry.operationName !== 'PersistedQuery') {
+    fallback.operationName = entry.operationName;
+  }
+  if (entry.query) {
+    fallback.query = entry.query;
+  }
+  if (entry.variables !== null && entry.variables !== undefined) {
+    fallback.variables = entry.variables;
+  }
+  if (entry.extensions !== undefined) {
+    fallback.extensions = entry.extensions;
+  }
+
+  return Object.keys(fallback).length > 0 ? fallback : null;
+}
 
 interface OperationDetailProps {
   entry: GraphQLOperationEntry;
@@ -19,6 +41,7 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
   const [copiedKey, setCopiedKey] = useState<CopyTarget | null>(null);
 
   const hasErr = entry.hasGraphQLErrors || entry.status === 0 || entry.status >= 400;
+  const payload = getEntryPayload(entry);
 
   async function handleCopy(target: CopyTarget) {
     let text = '';
@@ -28,6 +51,9 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
         break;
       case 'variables':
         text = JSON.stringify(entry.variables ?? {}, null, 2);
+        break;
+      case 'payload':
+        text = JSON.stringify(payload ?? {}, null, 2);
         break;
       case 'response':
         text =
@@ -112,6 +138,14 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
           </button>
           <button
             type="button"
+            className={`copy-chip ${copiedKey === 'payload' ? 'copied' : ''}`}
+            onClick={() => handleCopy('payload')}
+          >
+            {copiedKey === 'payload' ? <Check size={11} /> : <Copy size={11} />}
+            Payload
+          </button>
+          <button
+            type="button"
             className={`copy-chip ${copiedKey === 'response' ? 'copied' : ''}`}
             onClick={() => handleCopy('response')}
           >
@@ -146,6 +180,13 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
         </button>
         <button
           type="button"
+          className={`tab-btn ${activeTab === 'payload' ? 'active' : ''}`}
+          onClick={() => setActiveTab('payload')}
+        >
+          Payload
+        </button>
+        <button
+          type="button"
           className={`tab-btn ${activeTab === 'response' ? 'active' : ''}`}
           onClick={() => setActiveTab('response')}
         >
@@ -167,6 +208,13 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
           <JsonTreeViewer
             data={entry.variables}
             emptyMessage="Esta operación no envió variables."
+          />
+        )}
+
+        {activeTab === 'payload' && (
+          <JsonTreeViewer
+            data={payload}
+            emptyMessage="Esta operación no envió payload."
           />
         )}
 

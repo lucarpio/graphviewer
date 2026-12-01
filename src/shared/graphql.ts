@@ -20,6 +20,7 @@ interface ParsedGqlOperationItem {
   operationName?: string;
   variables?: unknown;
   extensions?: unknown;
+  rawPayload: Record<string, unknown>;
   isPersistedQuery: boolean;
 }
 
@@ -77,6 +78,7 @@ function parseGraphQLPayloadObject(obj: unknown): ParsedGqlOperationItem | null 
     operationName: hasOperationName ? (obj.operationName as string).trim() : undefined,
     variables: variables ?? null,
     extensions,
+    rawPayload: obj,
     isPersistedQuery: hasPersistedQuery,
   };
 }
@@ -272,6 +274,7 @@ export function buildCapturedEntries(
       query: item.query,
       variables: item.variables ?? null,
       extensions: item.extensions,
+      requestPayload: item.rawPayload,
       isPersistedQuery: item.isPersistedQuery,
       isBatched: detected.isBatched,
       batchIndex: detected.isBatched ? idx : undefined,

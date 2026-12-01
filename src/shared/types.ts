@@ -12,6 +12,7 @@ export interface GraphQLOperationEntry {
   query: string;
   variables: unknown;
   extensions?: unknown;
+  requestPayload?: unknown;
   isPersistedQuery: boolean;
   isBatched: boolean;
   batchIndex?: number;

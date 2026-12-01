@@ -28,6 +28,11 @@ describe('GraphQL detection & parsing', () => {
     expect(entries![0].operationName).toBe('GetUser');
     expect(entries![0].operationType).toBe('query');
     expect(entries![0].variables).toEqual({ id: '42' });
+    expect(entries![0].requestPayload).toEqual({
+      operationName: 'GetUser',
+      query: 'query GetUser($id: ID!) { user(id: $id) { id name } }',
+      variables: { id: '42' },
+    });
     expect(entries![0].hasGraphQLErrors).toBe(false);
     expect(entries![0].durationMs).toBe(85);
   });
@@ -69,10 +74,14 @@ describe('GraphQL detection & parsing', () => {
     expect(entries![0].batchIndex).toBe(0);
     expect(entries![0].batchSize).toBe(2);
     expect(entries![0].operationName).toBe('Me');
+    expect(entries![0].requestPayload).toEqual({ query: 'query Me { me { id } }' });
     expect(entries![0].hasGraphQLErrors).toBe(false);
 
     expect(entries![1].operationType).toBe('mutation');
     expect(entries![1].operationName).toBe('UpdateName');
+    expect(entries![1].requestPayload).toEqual({
+      query: 'mutation UpdateName { updateName(name: "Bob") { ok } }',
+    });
     expect(entries![1].hasGraphQLErrors).toBe(true);
     expect(entries![1].graphQLErrors?.[0].message).toBe('Unauthorized');
   });
@@ -99,6 +108,11 @@ describe('GraphQL detection & parsing', () => {
     expect(entries![0].isPersistedQuery).toBe(true);
     expect(entries![0].operationName).toBe('FeedQuery');
     expect(entries![0].variables).toEqual({ limit: 10 });
+    expect(entries![0].requestPayload).toEqual({
+      operationName: 'FeedQuery',
+      variables: { limit: 10 },
+      extensions: { persistedQuery: { version: 1, sha256Hash: 'abc123' } },
+    });
   });
 
   it('extracts root field name for shorthand anonymous queries', () => {
