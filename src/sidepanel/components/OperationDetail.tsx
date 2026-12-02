@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, Copy, Terminal } from 'lucide-react';
-import { buildCurlCommand, formatBytes, formatDuration, formatTime } from '../../shared/curl';
-import { formatGraphQL } from '../../shared/formatGraphQL';
+import { AlertCircle, ArrowLeft, Check, Copy, Info } from 'lucide-react';
+import { formatBytes, formatDuration, formatTime } from '../../shared/curl';
 import type { GraphQLOperationEntry } from '../../shared/types';
+import { CurlView } from './CurlView';
 import { GraphQLCodeView } from './GraphQLCodeView';
 import { JsonTreeViewer } from './JsonTreeViewer';
 
-type DetailTab = 'query' | 'variables' | 'payload' | 'response';
-type CopyTarget = 'query' | 'variables' | 'payload' | 'response' | 'curl';
+type DetailTab = 'query' | 'variables' | 'payload' | 'response' | 'curl';
 
 function getEntryPayload(entry: GraphQLOperationEntry): unknown {
   if (entry.requestPayload !== undefined) {
@@ -15,7 +14,11 @@ function getEntryPayload(entry: GraphQLOperationEntry): unknown {
   }
 
   const fallback: Record<string, unknown> = {};
-  if (entry.operationName && entry.operationName !== 'Anonymous' && entry.operationName !== 'PersistedQuery') {
+  if (
+    entry.operationName &&
+    entry.operationName !== 'Anonymous' &&
+    entry.operationName !== 'PersistedQuery'
+  ) {
     fallback.operationName = entry.operationName;
   }
   if (entry.query) {
@@ -38,48 +41,25 @@ interface OperationDetailProps {
 
 export function OperationDetail({ entry, onBack }: OperationDetailProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('query');
-  const [copiedKey, setCopiedKey] = useState<CopyTarget | null>(null);
+  const [showUrlInfo, setShowUrlInfo] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   const hasErr = entry.hasGraphQLErrors || entry.status === 0 || entry.status >= 400;
   const payload = getEntryPayload(entry);
 
-  async function handleCopy(target: CopyTarget) {
-    let text = '';
-    switch (target) {
-      case 'query':
-        text = entry.query ? formatGraphQL(entry.query) : '';
-        break;
-      case 'variables':
-        text = JSON.stringify(entry.variables ?? {}, null, 2);
-        break;
-      case 'payload':
-        text = JSON.stringify(payload ?? {}, null, 2);
-        break;
-      case 'response':
-        text =
-          typeof entry.responseBody === 'string'
-            ? entry.responseBody
-            : JSON.stringify(entry.responseBody ?? null, null, 2);
-        break;
-      case 'curl':
-        text = buildCurlCommand(entry);
-        break;
-    }
-
+  const handleCopyUrl = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(target);
-      window.setTimeout(() => {
-        setCopiedKey((current) => (current === target ? null : current));
-      }, 1500);
+      await navigator.clipboard.writeText(entry.url);
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 1400);
     } catch {
-      // Clipboard fallback ignored
+      // Ignore clipboard errors
     }
-  }
+  };
 
   return (
     <div className="detail-view">
-      <div className="detail-header">
+      <div className="detail-header detail-header-compact">
         <div className="detail-nav-row">
           <button type="button" className="back-btn" onClick={onBack}>
             <ArrowLeft size={13} />
@@ -97,6 +77,15 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
           <span className="detail-title" title={entry.operationName}>
             {entry.operationName}
           </span>
+          <button
+            type="button"
+            className={`icon-btn ${showUrlInfo ? 'active' : ''}`}
+            onClick={() => setShowUrlInfo((v) => !v)}
+            title={`Endpoint: ${entry.url} (clic para ver/copiar URL)`}
+            aria-label="Ver endpoint"
+          >
+            <Info size={13} />
+          </button>
         </div>
 
         <div className="detail-submeta">
@@ -114,53 +103,21 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
           <span>{formatTime(entry.timestamp)}</span>
         </div>
 
-        <div className="detail-url" title={entry.url}>
-          {entry.url}
-        </div>
-
-        <div className="copy-bar">
-          <button
-            type="button"
-            className={`copy-chip ${copiedKey === 'query' ? 'copied' : ''}`}
-            onClick={() => handleCopy('query')}
-            disabled={!entry.query}
-          >
-            {copiedKey === 'query' ? <Check size={11} /> : <Copy size={11} />}
-            Query
-          </button>
-          <button
-            type="button"
-            className={`copy-chip ${copiedKey === 'variables' ? 'copied' : ''}`}
-            onClick={() => handleCopy('variables')}
-          >
-            {copiedKey === 'variables' ? <Check size={11} /> : <Copy size={11} />}
-            Variables
-          </button>
-          <button
-            type="button"
-            className={`copy-chip ${copiedKey === 'payload' ? 'copied' : ''}`}
-            onClick={() => handleCopy('payload')}
-          >
-            {copiedKey === 'payload' ? <Check size={11} /> : <Copy size={11} />}
-            Payload
-          </button>
-          <button
-            type="button"
-            className={`copy-chip ${copiedKey === 'response' ? 'copied' : ''}`}
-            onClick={() => handleCopy('response')}
-          >
-            {copiedKey === 'response' ? <Check size={11} /> : <Copy size={11} />}
-            Response
-          </button>
-          <button
-            type="button"
-            className={`copy-chip ${copiedKey === 'curl' ? 'copied' : ''}`}
-            onClick={() => handleCopy('curl')}
-          >
-            {copiedKey === 'curl' ? <Check size={11} /> : <Terminal size={11} />}
-            cURL
-          </button>
-        </div>
+        {showUrlInfo && (
+          <div className="detail-url-drawer">
+            <span className="detail-url-text" title={entry.url}>
+              {entry.url}
+            </span>
+            <button
+              type="button"
+              className={`mini-icon-btn ${copiedUrl ? 'copied' : ''}`}
+              onClick={handleCopyUrl}
+              title="Copiar URL"
+            >
+              {copiedUrl ? <Check size={11} /> : <Copy size={11} />}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="tabs-bar">
@@ -193,6 +150,13 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
           Response
           {hasErr && <span className="tab-dot-err" />}
         </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'curl' ? 'active' : ''}`}
+          onClick={() => setActiveTab('curl')}
+        >
+          cURL
+        </button>
       </div>
 
       <div className="detail-body">
@@ -208,6 +172,7 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
           <JsonTreeViewer
             data={entry.variables}
             emptyMessage="Esta operación no envió variables."
+            copyLabel="Variables"
           />
         )}
 
@@ -215,6 +180,7 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
           <JsonTreeViewer
             data={payload}
             emptyMessage="Esta operación no envió payload."
+            copyLabel="Payload"
           />
         )}
 
@@ -242,9 +208,12 @@ export function OperationDetail({ entry, onBack }: OperationDetailProps) {
             <JsonTreeViewer
               data={entry.responseBody}
               emptyMessage="La respuesta no contiene cuerpo."
+              copyLabel="Response"
             />
           </div>
         )}
+
+        {activeTab === 'curl' && <CurlView entry={entry} />}
       </div>
     </div>
   );
