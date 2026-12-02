@@ -6,7 +6,7 @@ import { CurlView } from './CurlView';
 import { GraphQLCodeView } from './GraphQLCodeView';
 import { JsonTreeViewer } from './JsonTreeViewer';
 
-type DetailTab = 'query' | 'variables' | 'payload' | 'response' | 'curl';
+export type DetailTab = 'query' | 'variables' | 'payload' | 'response' | 'curl';
 
 function getEntryPayload(entry: GraphQLOperationEntry): unknown {
   if (entry.requestPayload !== undefined) {
@@ -37,10 +37,22 @@ function getEntryPayload(entry: GraphQLOperationEntry): unknown {
 interface OperationDetailProps {
   entry: GraphQLOperationEntry;
   onBack: () => void;
+  activeTab?: DetailTab;
+  onActiveTabChange?: (tab: DetailTab) => void;
 }
 
-export function OperationDetail({ entry, onBack }: OperationDetailProps) {
-  const [activeTab, setActiveTab] = useState<DetailTab>('query');
+export function OperationDetail({
+  entry,
+  onBack,
+  activeTab: controlledTab,
+  onActiveTabChange,
+}: OperationDetailProps) {
+  const [internalTab, setInternalTab] = useState<DetailTab>('query');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: DetailTab) => {
+    setInternalTab(tab);
+    onActiveTabChange?.(tab);
+  };
   const [showUrlInfo, setShowUrlInfo] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
